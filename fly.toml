@@ -1,0 +1,40 @@
+# Fly.io configuration for Multilingual Stance Classification API
+# Deploy: fly launch --copy-config --no-deploy && fly deploy
+
+app = "stance-classifier-api"
+primary_region = "sea"  # Singapore (or: lax, ord, iad, lhr, fra, hkg, nrt, syd)
+
+[build]
+  dockerfile = "Dockerfile"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = true
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "10s"
+    grace_period = "60s"
+    method = "GET"
+    path = "/health"
+
+[metrics]
+  port = 9091
+  path = "/metrics"
+
+[env]
+  PYTHONUNBUFFERED = "1"
+  HF_HOME = "/app/.cache/huggingface"
+
+# Scale: Free tier allows 1 shared-cpu-1x with 256MB RAM
+# For this model, upgrade to at least 1GB RAM:
+# fly scale memory 1024
+# fly scale count 1
+
+# Optional: Persistent volume for model cache (survives restarts)
+# [mounts]
+#   source = "model_cache"
+#   destination = "/app/.cache/huggingface"

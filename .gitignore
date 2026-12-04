@@ -1,0 +1,76 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+venv/
+env/
+ENV/
+.venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Model files (large) - track via DVC or Git LFS
+models/**/*.safetensors
+models/**/*.bin
+models/**/pytorch_model.bin
+*.onnx
+
+# Data files (large)
+data/**/*.csv
+data/**/*.json
+data/**/*.parquet
+data/**/*.pkl
+data/**/*.npz
+!data/manifests/
+!data/evaluation/input.csv
+!data/predictions/.gitkeep
+
+# Logs
+*.log
+logs/
+data/manifests/*.log
+
+# Cache
+.cache/
+.pip_cache/
+~/.cache/huggingface/
+
+# Environment
+.env
+.env.local
+*.env
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Build
+build/
+dist/
+*.egg-info/
+
+# Node
+node_modules/
+package-lock.json
+
+# Vercel
+.vercel
+
+# Docker
+docker-compose.override.yml

@@ -1,0 +1,103 @@
+{
+  "total_records_integrated_raw_normalized": 33519,
+  "indic_climate_stance_total": 31477,
+  "gwstance_unique_annotated_sentences": 2042,
+  "gwstance_raw_stats": {
+    "gwstance_total_raw_rows": 2300,
+    "gwstance_screening_rows_excluded": 250,
+    "gwstance_annotated_rows": 2050,
+    "gwstance_exact_duplicates_removed": 8,
+    "gwstance_unique_sentences": 2042,
+    "gwstance_held_out_test": 200,
+    "gwstance_train_candidate": 1842,
+    "gwstance_below_conf_threshold": 33
+  },
+  "language_counts": {
+    "hi": 12762,
+    "en": 8431,
+    "bn": 12326
+  },
+  "stance_counts": {
+    "PRO": 19058,
+    "ANTI": 4938,
+    "NEUTRAL": 9523
+  },
+  "missing_value_statistics": {
+    "indic_train_empty_text": 0,
+    "indic_train_empty_label": 0,
+    "gwstance_empty_sentence": 0,
+    "gwstance_empty_bayesian_probs_screening": 250
+  },
+  "duplicate_statistics": {
+    "indic_all_exact_text_dups": 263,
+    "indic_hindi_exact_text_dups": 0,
+    "gwstance_screening_repeats": 250,
+    "gwstance_annotated_exact_dups": 8,
+    "gwstance_already_in_indic_climate_stance_en": 1987
+  },
+  "dataset_wise_class_distribution": {
+    "gwstance": {
+      "ANTI": 397,
+      "NEUTRAL": 871,
+      "PRO": 774
+    },
+    "indic_climate_stance": {
+      "ANTI": 4541,
+      "NEUTRAL": 8652,
+      "PRO": 18284
+    }
+  },
+  "indic_hindi_split_class_distribution": {
+    "dev": {
+      "ANTI": 65,
+      "NEUTRAL": 225,
+      "PRO": 422
+    },
+    "dev_handcrafted": {
+      "ANTI": 16,
+      "NEUTRAL": 18,
+      "PRO": 20
+    },
+    "gold_test": {
+      "ANTI": 52,
+      "NEUTRAL": 46,
+      "PRO": 55
+    },
+    "train": {
+      "ANTI": 1813,
+      "NEUTRAL": 3277,
+      "PRO": 6753
+    }
+  },
+  "indic_hindi_script_distribution": {
+    "devanagari": 9343,
+    "latin": 2403,
+    "mixed": 1015,
+    "other": 1
+  },
+  "original_vs_translated_distribution": {
+    "machine_translated": 12630,
+    "original_en": 8431,
+    "transliterated": 4339,
+    "synthetic": 3893,
+    "codemixed": 2370,
+    "original_bn": 1649,
+    "original_hi": 207
+  },
+  "annotation_level_distribution": {
+    "tweet": 14077,
+    "sentence": 9583,
+    "synthetic_comment": 5717,
+    "headline_or_lead": 3728,
+    "comment": 414
+  },
+  "existing_legacy_hindi_dataset": {
+    "rows": 1242,
+    "stance_distribution": {
+      "NEUTRAL": 534,
+      "PRO": 507,
+      "ANTI": 201
+    },
+    "annotation_level": "article (weakly supervised)"
+  }
+}

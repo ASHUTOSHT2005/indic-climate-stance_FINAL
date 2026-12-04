@@ -1,0 +1,28 @@
+# Render Blueprint for Multilingual Stance Classification API
+# Deploy: Connect GitHub repo to Render → New → Blueprint → Select this file
+
+services:
+  - type: web
+    name: stance-classifier-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free  # or "starter" for better performance
+    region: oregon  # or singapore, frankfurt, etc.
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      - key: HF_HOME
+        value: /app/.cache/huggingface
+    # Auto-deploy on push to main
+    autoDeploy: true
+
+# Optional: Add a static site for frontend (if not using Vercel)
+# staticSites:
+#   - name: stance-classifier-frontend
+#     buildCommand: ""
+#     staticPublishPath: ./frontend
+#     routes:
+#       - type: rewrite
+#         source: /*
+#         destination: /index.html

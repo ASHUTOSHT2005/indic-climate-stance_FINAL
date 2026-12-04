@@ -1,0 +1,26 @@
+# Vercel deploy contents: static frontend/ + serverless proxy functions in api/
+# Everything else (model, data, training code) never leaves this machine.
+
+/*
+!/frontend
+!/api
+!/vercel.json
+!/README.md
+
+# Keep heavy dirs out even if the negations above change later
+/models
+/data
+/scripts
+/src
+/hf-space
+/configs
+/docs
+/reports
+/memory
+/*.py
+*.txt
+*.md
+.DS_Store
+.git
+.gitignore
+node_modules

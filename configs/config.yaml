@@ -1,0 +1,86 @@
+# Central configuration for Hindi Climate Change Stance Detection
+
+project:
+  name: "Hindi Climate Change Stance Detection"
+  seed: 42
+  canonical_labels: ["PRO", "ANTI", "NEUTRAL"]
+  label2id:
+    ANTI: 0
+    NEUTRAL: 1
+    PRO: 2
+  id2label:
+    0: "ANTI"
+    1: "NEUTRAL"
+    2: "PRO"
+
+paths:
+  raw_dir: "data/raw"
+  indic_raw_dir: "data/raw/indic_climate_stance"
+  gwstance_raw_dir: "data/raw/gwstance"
+  external_dir: "data/external"
+  translated_gwstance_dir: "data/external/translated_gwstance"
+  processed_dir: "data/processed"
+  hindi_processed_csv: "data/processed/hindi_climate_stance.csv"
+  hindi_train_csv: "data/processed/hindi_climate_stance_train.csv"
+  hindi_val_csv: "data/processed/hindi_climate_stance_val.csv"
+  hindi_test_csv: "data/processed/hindi_climate_stance_test.csv"
+  hindi_gold_test_csv: "data/processed/hindi_climate_stance_gold_test.csv"
+  gwstance_processed_csv: "data/processed/gwstance_processed.csv"
+  combined_training_csv: "data/processed/combined_training.csv"
+  legacy_hindi_dir: "data/processed"
+  reports_dir: "reports"
+  dataset_analysis_dir: "reports/dataset_analysis"
+  model_evaluation_dir: "reports/model_evaluation"
+  models_dir: "models"
+  logs_dir: "data/manifests"
+
+datasets:
+  indic_climate_stance:
+    repo_url: "https://github.com/Aakash25-11-04/Climate_Stance_Indic.git"
+    hf_url: "https://huggingface.co/Aakash25-11-04/Climate_Stance_Indic"
+    # Splits inside data/raw/indic_climate_stance/data/
+    train_file: "data/processed/train_plus_targeted.csv"
+    dev_file: "data/processed/dev.csv"
+    dev_handcrafted_file: "data/validation/dev_handcrafted.csv"
+    gold_test_file: "data/gold/test_handcrafted.csv"
+    train_en_file: "data/processed/train_en.csv"
+  gwstance:
+    repo_url: "https://github.com/yiweiluo/GWStance.git"
+    paper_url: "https://aclanthology.org/2020.findings-emnlp.296/"
+    gwsd_file: "GWSD.tsv"
+    held_out_file: "3_stance_detection/2_Stance_model/data/held_out_balanced_test.tsv"
+    translation_model: "Helsinki-NLP/opus-mt-en-hi"
+    min_bayesian_confidence: 0.50
+
+splitting:
+  train_ratio: 0.70
+  val_ratio: 0.15
+  test_ratio: 0.15
+  near_dup_jaccard_threshold: 0.85
+
+preprocessing:
+  min_chars: 3
+  lowercase_latin: false
+  preserve_negations: true
+  preserve_punctuation: true
+
+training:
+  models:
+    indicbert: "ai4bharat/IndicBERTv2-MLM-only"
+    muril: "google/muril-base-cased"
+    xlmr: "xlm-roberta-base"
+  default_model: "xlm-roberta-base"
+  max_length: 128
+  batch_size: 16
+  learning_rate: 2.0e-5
+  num_epochs: 3
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  early_stopping_patience: 2
+  save_only_model: true
+
+inference:
+  active_model_dir: "models/best_hindi_stance_model"
+  fallback_model_dir: "models/stance_classifier"
+  max_length: 128
+  low_confidence_threshold: 0.55

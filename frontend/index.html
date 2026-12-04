@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multilingual Stance Classification - Hindi & Bengali Climate/Environment</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            /* Dark theme (default) */
+            --bg: #0a0f1a;
+            --bg-elevated: #111827;
+            --bg-card: #161d2e;
+            --bg-input: #0d1320;
+            --fg: #f1f5f9;
+            --fg-muted: #64748b;
+            --fg-subtle: #475569;
+            --accent: #22d3ee;
+            --accent-dim: rgba(34, 211, 238, 0.15);
+            --accent-strong: #06b6d4;
+            --pro: #22c55e;
+            --pro-dim: rgba(34, 197, 94, 0.15);
+            --neutral: #f59e0b;
+            --neutral-dim: rgba(245, 158, 11, 0.15);
+            --anti: #ef4444;
+            --anti-dim: rgba(239, 68, 68, 0.15);
+            --border: #1e293b;
+            --border-hover: #334155;
+            --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
+            --shadow: 0 4px 12px rgba(0,0,0,0.4);
+            --shadow-lg: 0 12px 32px rgba(0,0,0,0.5);
+            --radius-sm: 8px;
+            --radius: 12px;
+            --radius-lg: 16px;
+            --transition: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        @media (prefers-color-scheme: light) {
+            :root {
+                --bg: #f8fafc;
+                --bg-elevated: #ffffff;
+                --bg-card: #ffffff;
+                --bg-input: #f1f5f9;
+                --fg: #0f172a;
+                --fg-muted: #64748b;
+                --fg-subtle: #94a3b8;
+                --accent: #06b6d4;
+                --accent-dim: rgba(6, 182, 212, 0.12);
+                --accent-strong: #0891b2;
+                --pro: #16a34a;
+                --pro-dim: rgba(22, 163, 74, 0.12);
+                --neutral: #d97706;
+                --neutral-dim: rgba(217, 119, 6, 0.12);
+                --anti: #dc2626;
+                --anti-dim: rgba(220, 38, 38, 0.12);
+                --border: #e2e8f0;
+                --border-hover: #cbd5e1;
+                --shadow-sm: 0 1px 2px rgba(15,23,42,0.06);
+                --shadow: 0 4px 12px rgba(15,23,42,0.08);
+                --shadow-lg: 0 12px 32px rgba(15,23,42,0.12);
+            }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+
+        html { font-size: 16px; }
+
+        body {
+            font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg);
+            color: var(--fg);
+            line-height: 1.6;
+            min-height: 100vh;
+            background-image:
+                radial-gradient(ellipse 80% 50% at 50% -20%, var(--accent-dim), transparent),
+                radial-gradient(ellipse 60% 40% at 100% 100%, var(--pro-dim), transparent);
+            background-attachment: fixed;
+        }
+
+        .container {
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 40px 24px 60px;
+        }
+
+        /* Header */
+        header {
+            text-align: center;
+            margin-bottom: 48px;
+            animation: fadeIn 0.6s ease-out;
+        }
+
+        .header-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            background: var(--accent-dim);
+            border: 1px solid rgba(34, 211, 238, 0.3);
+            border-radius: 100px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: var(--accent);
+            margin-bottom: 16px;
+        }
+
+        .header-badge span {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+
+        h1 {
+            font-size: clamp(2rem, 5vw, 3rem);
+            font-weight: 700;
+            line-height: 1.15;
+            letter-spacing: -0.02em;
+            margin-bottom: 12px;
+            background: linear-gradient(135deg, var(--fg) 0%, var(--accent) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            font-size: 1.125rem;
+            color: var(--fg-muted);
+            font-weight: 400;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        /* API Status */
+        .api-status {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 12px 20px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            margin-bottom: 32px;
+            font-size: 0.875rem;
+            animation: fadeIn 0.6s ease-out 0.1s both;
+        }
+
+        .status-indicator {
+            position: relative;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .status-indicator::after {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 50%;
+            opacity: 0;
+            animation: pulse 2s infinite;
+        }
+
+        .status-indicator.connected { background: var(--pro); }
+        .status-indicator.connected::after { background: var(--pro); opacity: 0.6; }
+        .status-indicator.disconnected { background: var(--anti); }
+        .status-indicator.disconnected::after { background: var(--anti); opacity: 0.6; }
+        .status-indicator.checking { background: var(--neutral); animation: pulse 1s infinite; }
+
+        .status-text { color: var(--fg-muted); }
+        .status-text.connected { color: var(--pro); }
+        .status-text.disconnected { color: var(--anti); }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 4px;
+            padding: 4px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            margin-bottom: 32px;
+            animation: fadeIn 0.6s ease-out 0.2s both;
+        }
+
+        .tab {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 12px 20px;
+            background: transparent;
+            border: none;
+            border-radius: calc(var(--radius) - 4px);
+            color: var(--fg-muted);
+            font-family: inherit;
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all var(--transition);
+            white-space: nowrap;
+        }
+
+        .tab:hover { color: var(--fg); }
+        .tab.active {
+            background: var(--bg-elevated);
+            color: var(--accent);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .tab-icon { font-size: 1rem; }
+
+        .tab-panel {
+            display: none;
+            animation: slideUp 0.3s ease-out;
+        }
+
+        .tab-panel.active { display: block; }
+
+        /* Cards */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 32px;
+            box-shadow: var(--shadow);
+            transition: border-color var(--transition), box-shadow var(--transition);
+        }
+
+        .card:hover {
+            border-color: var(--border-hover);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .card-icon {
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--accent-dim);
+            border-radius: var(--radius);
+            color: var(--accent);
+            font-size: 1.25rem;
+        }
+
+        .card h2 {
+            font-size: 1.125rem;
+            font-weight: 600;
+            letter-spacing: -0.01em;
+        }
+
+        .card-desc {
+            color: var(--fg-muted);
+            font-size: 0.875rem;
+            margin-top: 4px;
+        }
+
+        /* Form Elements */
+        .form-group { margin-bottom: 20px; }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 0.8125rem;
+            font-weight: 500;
+            color: var(--fg);
+        }
+
+        .label-hint {
+            color: var(--fg-subtle);
+            font-weight: 400;
+            font-size: 0.75rem;
+        }
+
+        textarea, input[type="text"], input[type="file"] {
+            width: 100%;
+            padding: 14px 16px;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            color: var(--fg);
+            font-family: inherit;
+            font-size: 0.9375rem;
+            transition: all var(--transition);
+        }
+
+        textarea {
+            font-family: 'JetBrains Mono', monospace;
+            min-height: 140px;
+            resize: vertical;
+            line-height: 1.7;
+        }
+
+        textarea:focus, input[type="text"]:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-dim);
+        }
+
+        input[type="file"] {
+            padding: 12px 16px;
+            cursor: pointer;
+        }
+
+        input[type="file"]::file-selector-button {
+            padding: 8px 16px;
+            margin-right: 12px;
+            background: var(--accent-dim);
+            border: 1px solid rgba(34, 211, 238, 0.3);
+            border-radius: var(--radius-sm);
+            color: var(--accent);
+            font-family: inherit;
+            font-size: 0.8125rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all var(--transition);
+        }
+
+        input[type="file"]::file-selector-button:hover {
+            background: var(--accent);
+            color: var(--bg);
+        }
+
+        @media (prefers-color-scheme: light) {
+            input[type="file"]::file-selector-button {
+                background: var(--accent-dim);
+                border-color: rgba(6, 182, 212, 0.3);
+            }
+        }
+
+        .input-hint {
+            display: block;
+            margin-top: 6px;
+            font-size: 0.75rem;
+            color: var(--fg-subtle);
+        }
+
+        .example-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .example-chip {
+            padding: 6px 12px;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 100px;
+            font-size: 0.75rem;
+            color: var(--fg-muted);
+            cursor: pointer;
+            transition: all var(--transition);
+        }
+
+        .example-chip:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        /* Buttons */
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 8px;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 14px 28px;
+            border-radius: var(--radius);
+            font-family: inherit;
+            font-size: 0.9375rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all var(--transition);
+            border: none;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent) 0%, var(--accent-strong) 100%);
+            color: var(--bg);
+            box-shadow: 0 4px 14px rgba(34, 211, 238, 0.3);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(34, 211, 238, 0.4);
+        }
+
+        .btn-primary:active:not(:disabled) { transform: translateY(0); }
+
+        .btn-secondary {
+            background: var(--bg-elevated);
+            color: var(--fg);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: var(--bg-input);
+            border-color: var(--border-hover);
+        }
+
+        .btn-spinner {
+            width: 18px;
+            height: 18px;
+            border: 2px solid transparent;
+            border-top-color: currentColor;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Results */
+        .result {
+            margin-top: 24px;
+            padding: 24px;
+            background: linear-gradient(135deg, var(--bg-elevated) 0%, var(--bg-input) 100%);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            animation: slideUp 0.3s ease-out;
+        }
+
+        .result-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .result-title { font-size: 0.875rem; color: var(--fg-muted); font-weight: 500; }
+
+        .label-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 20px;
+            border-radius: 100px;
+            font-weight: 600;
+            font-size: 0.875rem;
+        }
+
+        .label-badge.pro { background: var(--pro-dim); color: var(--pro); border: 1px solid rgba(34, 197, 94, 0.3); }
+        .label-badge.neutral { background: var(--neutral-dim); color: var(--neutral); border: 1px solid rgba(245, 158, 11, 0.3); }
+        .label-badge.anti { background: var(--anti-dim); color: var(--anti); border: 1px solid rgba(239, 68, 68, 0.3); }
+
+        .label-badge::before {
+            content: '';
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+
+        .confidence {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.875rem;
+            color: var(--fg-muted);
+        }
+
+        .confidence-bar {
+            flex: 1;
+            max-width: 120px;
+            height: 6px;
+            background: var(--bg-input);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent), var(--accent-strong));
+            border-radius: 3px;
+            transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .probabilities {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+
+        .prob-item { display: flex; flex-direction: column; gap: 8px; }
+
+        .prob-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .prob-header.pro { color: var(--pro); }
+        .prob-header.neutral { color: var(--neutral); }
+        .prob-header.anti { color: var(--anti); }
+
+        .prob-value { color: var(--fg); font-variant-numeric: tabular-nums; }
+
+        .prob-track {
+            height: 10px;
+            background: var(--bg-input);
+            border-radius: 5px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .prob-fill {
+            height: 100%;
+            border-radius: 5px;
+            transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+        }
+
+        .prob-fill.pro { background: linear-gradient(90deg, var(--pro), #4ade80); }
+        .prob-fill.neutral { background: linear-gradient(90deg, var(--neutral), #fbbf24); }
+        .prob-fill.anti { background: linear-gradient(90deg, var(--anti), #f87171); }
+
+        .prob-fill::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            animation: shimmer 2s infinite;
+        }
+
+        /* Stats */
+        .stats {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .stat {
+            flex: 1;
+            min-width: 80px;
+            padding: 16px;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.75rem;
+            font-weight: 700;
+            line-height: 1;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .stat-value.pro { color: var(--pro); }
+        .stat-value.neutral { color: var(--neutral); }
+        .stat-value.anti { color: var(--anti); }
+        .stat-value.total { color: var(--accent); }
+
+        .stat-label {
+            font-size: 0.6875rem;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--fg-subtle);
+            margin-top: 4px;
+        }
+
+        /* Tables */
+        .table-container { overflow-x: auto; margin-top: 16px; }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8125rem;
+        }
+
+        .data-table th,
+        .data-table td {
+            padding: 12px 16px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .data-table th {
+            color: var(--fg-subtle);
+            font-weight: 500;
+            font-size: 0.6875rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            background: var(--bg-input);
+        }
+
+        .data-table tbody tr { transition: background var(--transition); }
+        .data-table tbody tr:hover { background: var(--bg-input); }
+
+        .data-table .label-cell {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 12px;
+            border-radius: 100px;
+            font-weight: 500;
+            font-size: 0.75rem;
+        }
+
+        .data-table .label-cell.pro { background: var(--pro-dim); color: var(--pro); }
+        .data-table .label-cell.neutral { background: var(--neutral-dim); color: var(--neutral); }
+        .data-table .label-cell.anti { background: var(--anti-dim); color: var(--anti); }
+
+        .data-table .text-cell {
+            font-family: 'JetBrains Mono', monospace;
+            max-width: 300px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* File info */
+        .file-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 16px;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            margin-top: 16px;
+        }
+
+        .file-icon {
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--accent-dim);
+            border-radius: var(--radius-sm);
+            color: var(--accent);
+        }
+
+        .file-details { flex: 1; min-width: 0; }
+
+        .file-name {
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .file-meta { font-size: 0.75rem; color: var(--fg-muted); }
+
+        /* Messages */
+        .message {
+            padding: 16px 20px;
+            border-radius: var(--radius);
+            font-size: 0.875rem;
+            animation: slideUp 0.3s ease-out;
+        }
+
+        .message.error {
+            background: var(--anti-dim);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: var(--anti);
+        }
+
+        .message.success {
+            background: var(--pro-dim);
+            border: 1px solid rgba(34, 197, 94, 0.3);
+            color: var(--pro);
+        }
+
+        .message.info {
+            background: var(--accent-dim);
+            border: 1px solid rgba(34, 211, 238, 0.3);
+            color: var(--accent);
+        }
+
+        /* Footer */
+        footer {
+            text-align: center;
+            padding: 32px 0;
+            color: var(--fg-subtle);
+            font-size: 0.8125rem;
+            border-top: 1px solid var(--border);
+            margin-top: 48px;
+        }
+
+        footer a { color: var(--accent); text-decoration: none; }
+        footer a:hover { text-decoration: underline; }
+
+        /* Responsive */
+        @media (max-width: 640px) {
+            .container { padding: 24px 16px 40px; }
+            .card { padding: 24px; }
+            .probabilities { grid-template-columns: 1fr; }
+            .tabs { flex-wrap: wrap; }
+            .tab { flex: 1 1 calc(50% - 4px); }
+            .tab:nth-child(3) { flex-basis: 100%; }
+            .btn-group { flex-direction: column; }
+            .btn { width: 100%; }
+            h1 { font-size: 1.75rem; }
+            .stats { flex-direction: column; }
+        }
+
+        @media (max-width: 480px) {
+            .tab { flex: 1 1 100%; }
+        }
+
+        /* Reduced motion */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="header-badge">
+                <span></span>
+                XLM-RoBERTa-base • Multilingual
+            </div>
+            <h1>Stance Classification</h1>
+            <p class="subtitle">Detect Pro / Neutral / Anti stance in Hindi & Bengali climate and environment texts</p>
+        </header>
+
+        <div class="api-status" id="apiStatus">
+            <span class="status-indicator checking" id="statusDot"></span>
+            <span class="status-text" id="statusText">Checking API connection…</span>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="Prediction modes">
+            <button class="tab active" role="tab" aria-selected="true" data-tab="csv">
+                <span class="tab-icon">📁</span> CSV Upload
+            </button>
+            <button class="tab" role="tab" aria-selected="false" data-tab="single">
+                <span class="tab-icon">✏️</span> Single Text
+            </button>
+            <button class="tab" role="tab" aria-selected="false" data-tab="batch">
+                <span class="tab-icon">📋</span> Batch Text
+            </button>
+        </div>
+
+        <!-- CSV Upload Tab (DEFAULT / HOME) -->
+        <div class="tab-panel active" role="tabpanel" id="panel-csv" aria-labelledby="csv-tab">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-icon">📁</div>
+                    <div>
+                        <h2>CSV File Upload</h2>
+                        <p class="card-desc">Upload CSV with Id and text columns → get output_&lt;group_id&gt;.csv</p>
+                    </div>
+                </div>
+
+                <form id="csvForm">
+                    <div class="form-group">
+                        <label>Select CSV file</label>
+                        <input type="file" id="csvFile" accept=".csv" aria-label="CSV file to upload" required>
+                        <span class="input-hint">Expected columns: <code>Id</code>, <code>text</code> (configurable below)</span>
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
+                        <div class="form-group">
+                            <label for="groupId">Group ID</label>
+                            <input type="text" id="groupId" value="group1" placeholder="group1">
+                            <span class="input-hint">Output file: output_&lt;group_id&gt;.csv</span>
+                        </div>
+                        <div class="form-group">
+                            <label for="idColumn">ID Column</label>
+                            <input type="text" id="idColumn" value="Id" placeholder="Id">
+                        </div>
+                        <div class="form-group">
+                            <label for="textColumn">Text Column</label>
+                            <input type="text" id="textColumn" value="text" placeholder="text">
+                        </div>
+                    </div>
+
+                    <div class="btn-group">
+                        <button type="button" class="btn btn-primary" id="btnPredictCsv" style="flex: 1;">
+                            <span class="btn-text">Upload &amp; Predict</span>
+                        </button>
+                    </div>
+                </form>
+
+                <div id="csvResult" style="display: none;"></div>
+                <div id="csvError" class="message error" style="display: none;"></div>
+            </div>
+        </div>
+
+        <!-- Single Text Tab -->
+        <div class="tab-panel" role="tabpanel" id="panel-single" aria-labelledby="single-tab">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-icon">✏️</div>
+                    <div>
+                        <h2>Single Text Prediction</h2>
+                        <p class="card-desc">Analyze stance for one Hindi or Bengali text</p>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Enter text <span class="label-hint">(Hindi or Bengali)</span></label>
+                    <textarea
+                        id="singleText"
+                        placeholder="जलवायु परिवर्तन एक गंभीर समस्या है जिसका समाधान हमें मिलकर करना होगा।"
+                        aria-label="Text to analyze"
+                    ></textarea>
+                    <span class="input-hint">Supports Devanagari (Hindi) and Bengali scripts</span>
+                </div>
+
+                <div class="example-chips" id="hindiExamples">
+                    <span class="example-chip" data-text="जलवायु परिवर्तन एक गंभीर समस्या है">जलवायु परिवर्तन गंभीर है</span>
+                    <span class="example-chip" data-text="वायु प्रदूषण से दिल्ली की हवा बहुत खराब हो गई है">वायु प्रदूषण खराब</span>
+                    <span class="example-chip" data-text="सौर ऊर्जा भविष्य की ऊर्जा है">सौर ऊर्जा भविष्य</span>
+                    <span class="example-chip" data-text="प्लास्टिक कचरा नदियों को प्रदूषित कर रहा है">प्लास्टिक नदियाँ</span>
+                </div>
+
+                <div class="example-chips" id="bengaliExamples" style="margin-top: 8px;">
+                    <span class="example-chip" data-text="জলবায়ু পরিবর্তন একটি গুরুতর সমস্যা">জলবায়ু পরিবর্তন</span>
+                    <span class="example-chip" data-text="বায়ু দূষণ থেকে ঢাকার বায়ু খারাপ">বায়ু দূষণ</span>
+                    <span class="example-chip" data-text="সৌর শক্তি ভবিষ্যতের শক্তি">সৌর শক্তি</span>
+                    <span class="example-chip" data-text="প্লাস্টিক কচরা নদীকে দূষিত করছে">প্লাস্টিক নদী</span>
+                </div>
+
+                <div class="btn-group">
+                    <button class="btn btn-primary" id="btnPredictSingle">
+                        <span class="btn-text">Analyze Stance</span>
+                    </button>
+                    <button class="btn btn-secondary" id="btnClearSingle">Clear</button>
+                </div>
+
+                <div id="singleResult" class="result" style="display: none;"></div>
+                <div id="singleError" class="message error" style="display: none;"></div>
+            </div>
+        </div>
+
+        <!-- Batch Text Tab -->
+        <div class="tab-panel" role="tabpanel" id="panel-batch" aria-labelledby="batch-tab">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-icon">📋</div>
+                    <div>
+                        <h2>Batch Prediction</h2>
+                        <p class="card-desc">Analyze multiple texts at once (one per line)</p>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Enter texts <span class="label-hint">(one per line)</span></label>
+                    <textarea
+                        id="batchText"
+                        placeholder="जलवायु परिवर्तन गंभीर समस्या है
+বায়ু দূষণ খারাপ
+Climate change is a serious problem
+সৌর শক্তি ভবিষ্যত"
+                        aria-label="Multiple texts to analyze"
+                    ></textarea>
+                </div>
+
+                <div class="btn-group">
+                    <button class="btn btn-primary" id="btnPredictBatch">
+                        <span class="btn-text">Analyze All</span>
+                    </button>
+                    <button class="btn btn-secondary" id="btnClearBatch">Clear</button>
+                </div>
+
+                <div id="batchResult" style="display: none;"></div>
+                <div id="batchError" class="message error" style="display: none;"></div>
+            </div>
+        </div>
+
+        <footer>
+            <p>Powered by <strong>XLM-RoBERTa-base</strong> • Multilingual Stance Classification API</p>
+            <p style="margin-top: 8px;">Trained on Hindi (weakly supervised) + Bengali (Dhoroni dataset) climate/environment data</p>
+        </footer>
+    </div>
+
+    <script>
+        // Resolve API base URL:
+        //   1. window.API_BASE — explicit override (define it in a <script> BEFORE this one)
+        //   2. localhost / file:// — local FastAPI dev server
+        //   3. anything else (e.g. *.vercel.app) — same-origin proxy functions in /api
+        const API_BASE = (() => {
+            if (typeof window !== 'undefined' && window.API_BASE) {
+                return String(window.API_BASE).replace(/\/+$/, '');
+            }
+            const host = location.hostname;
+            if (!host || host === 'localhost' || host === '127.0.0.1' || location.protocol === 'file:') {
+                return 'http://localhost:8000';
+            }
+            return '/api'; // Vercel: handled by serverless functions in api/
+        })();
+
+        // DOM Elements
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+
+        // Tab handling
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                const target = tab.dataset.tab;
+                document.querySelectorAll('.tab').forEach(t => {
+                    t.classList.remove('active');
+                    t.setAttribute('aria-selected', 'false');
+                });
+                document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+                tab.classList.add('active');
+                tab.setAttribute('aria-selected', 'true');
+                document.getElementById(`panel-${target}`).classList.add('active');
+            });
+        });
+
+        // Example chips
+        document.querySelectorAll('.example-chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+                document.getElementById('singleText').value = chip.dataset.text;
+                document.getElementById('singleText').focus();
+            });
+        });
+
+        // API Health Check
+        async function checkApiHealth() {
+            try {
+                const res = await fetch(`${API_BASE}/health`);
+                const data = await res.json();
+                if (data.status === 'healthy' && data.model_loaded) {
+                    statusDot.className = 'status-indicator connected';
+                    statusDot.setAttribute('aria-label', 'API Connected');
+                    statusText.className = 'status-text connected';
+                    statusText.textContent = `API Connected • ${data.device}`;
+                } else {
+                    statusDot.className = 'status-indicator disconnected';
+                    statusText.className = 'status-text disconnected';
+                    statusText.textContent = 'API connected but model not loaded';
+                }
+            } catch (e) {
+                statusDot.className = 'status-indicator disconnected';
+                statusText.className = 'status-text disconnected';
+                statusText.textContent = 'API disconnected — Run: uvicorn src.api_server:app --port 8000';
+            }
+        }
+
+        checkApiHealth();
+        setInterval(checkApiHealth, 30000);
+
+        // Helpers
+        function createLabelBadge(label) {
+            const badge = document.createElement('span');
+            badge.className = `label-badge ${label.toLowerCase()}`;
+            badge.textContent = label;
+            return badge;
+        }
+
+        function createProbBars(probabilities) {
+            const container = document.createElement('div');
+            container.className = 'probabilities';
+
+            ['Pro', 'Neutral', 'Anti'].forEach(label => {
+                const prob = probabilities[label] || 0;
+                const item = document.createElement('div');
+                item.className = 'prob-item';
+                item.innerHTML = `
+                    <div class="prob-header ${label.toLowerCase()}">
+                        <span>${label}</span>
+                        <span class="prob-value">${(prob * 100).toFixed(1)}%</span>
+                    </div>
+                    <div class="prob-track">
+                        <div class="prob-fill ${label.toLowerCase()}" style="width: ${prob * 100}%"></div>
+                    </div>
+                `;
+                container.appendChild(item);
+            });
+            return container;
+        }
+
+        function showError(elementId, message) {
+            const el = document.getElementById(elementId);
+            el.textContent = message;
+            el.style.display = 'block';
+        }
+
+        function hideError(elementId) {
+            document.getElementById(elementId).style.display = 'none';
+        }
+
+        function setLoading(btn, loading) {
+            const textSpan = btn.querySelector('.btn-text');
+            if (loading) {
+                btn.disabled = true;
+                textSpan.innerHTML = '<span class="btn-spinner"></span> Processing…';
+            } else {
+                btn.disabled = false;
+                textSpan.textContent = textSpan.dataset.original || textSpan.textContent;
+            }
+        }
+
+        // Store original button texts
+        document.querySelectorAll('.btn-text').forEach(span => {
+            span.dataset.original = span.textContent;
+        });
+
+        // Single Prediction
+        document.getElementById('btnPredictSingle').addEventListener('click', async () => {
+            const text = document.getElementById('singleText').value.trim();
+            const resultDiv = document.getElementById('singleResult');
+            const btn = document.getElementById('btnPredictSingle');
+
+            if (!text) return showError('singleError', 'Please enter some text');
+            hideError('singleError');
+            resultDiv.style.display = 'none';
+            setLoading(btn, true);
+
+            try {
+                const res = await fetch(`${API_BASE}/predict`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text })
+                });
+
+                if (!res.ok) throw new Error(await res.text());
+                const data = await res.json();
+
+                resultDiv.innerHTML = '';
+
+                const header = document.createElement('div');
+                header.className = 'result-header';
+                header.innerHTML = '<span class="result-title">Predicted Stance</span>';
+                header.appendChild(createLabelBadge(data.label));
+                resultDiv.appendChild(header);
+
+                const conf = document.createElement('div');
+                conf.className = 'confidence';
+                conf.innerHTML = `
+                    <span>Confidence</span>
+                    <div class="confidence-bar"><div class="confidence-fill" style="width: ${data.confidence * 100}%"></div></div>
+                    <span>${(data.confidence * 100).toFixed(1)}%</span>
+                `;
+                resultDiv.appendChild(conf);
+
+                resultDiv.appendChild(createProbBars(data.probabilities));
+                resultDiv.style.display = 'block';
+
+            } catch (e) {
+                showError('singleError', `Error: ${e.message}`);
+            } finally {
+                setLoading(btn, false);
+            }
+        });
+
+        document.getElementById('btnClearSingle').addEventListener('click', () => {
+            document.getElementById('singleText').value = '';
+            document.getElementById('singleResult').style.display = 'none';
+            hideError('singleError');
+        });
+
+        // Batch Prediction
+        document.getElementById('btnPredictBatch').addEventListener('click', async () => {
+            const text = document.getElementById('batchText').value.trim();
+            const resultDiv = document.getElementById('batchResult');
+            const btn = document.getElementById('btnPredictBatch');
+
+            if (!text) return showError('batchError', 'Please enter some texts');
+            const texts = text.split('\n').map(t => t.trim()).filter(t => t);
+            if (!texts.length) return showError('batchError', 'Please enter valid texts');
+
+            hideError('batchError');
+            resultDiv.style.display = 'none';
+            setLoading(btn, true);
+
+            try {
+                const res = await fetch(`${API_BASE}/batch_predict`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ texts })
+                });
+
+                if (!res.ok) throw new Error(await res.text());
+                const data = await res.json();
+
+                const counts = { Pro: 0, Neutral: 0, Anti: 0 };
+                data.predictions.forEach(p => counts[p.label]++);
+
+                let html = '<div class="stats">';
+                html += `<div class="stat"><div class="stat-value total">${data.predictions.length}</div><div class="stat-label">Total</div></div>`;
+                html += `<div class="stat"><div class="stat-value pro">${counts.Pro}</div><div class="stat-label">Pro</div></div>`;
+                html += `<div class="stat"><div class="stat-value neutral">${counts.Neutral}</div><div class="stat-label">Neutral</div></div>`;
+                html += `<div class="stat"><div class="stat-value anti">${counts.Anti}</div><div class="stat-label">Anti</div></div>`;
+                html += '</div>';
+
+                html += '<div class="table-container"><table class="data-table"><thead><tr><th>#</th><th>Text</th><th>Label</th><th>Confidence</th></tr></thead><tbody>';
+                data.predictions.forEach((p, i) => {
+                    const truncated = texts[i].substring(0, 80) + (texts[i].length > 80 ? '…' : '');
+                    html += `<tr>
+                        <td>${i + 1}</td>
+                        <td class="text-cell" title="${texts[i].replace(/"/g, '"')}">${truncated}</td>
+                        <td><span class="label-cell ${p.label.toLowerCase()}">${p.label}</span></td>
+                        <td>${(p.confidence * 100).toFixed(1)}%</td>
+                    </tr>`;
+                });
+                html += '</tbody></table></div>';
+
+                resultDiv.innerHTML = html;
+                resultDiv.style.display = 'block';
+
+            } catch (e) {
+                showError('batchError', `Error: ${e.message}`);
+            } finally {
+                setLoading(btn, false);
+            }
+        });
+
+        document.getElementById('btnClearBatch').addEventListener('click', () => {
+            document.getElementById('batchText').value = '';
+            document.getElementById('batchResult').style.display = 'none';
+            hideError('batchError');
+        });
+
+        // CSV Prediction — dual handler: button click + form submit (both preventDefault)
+        const csvForm = document.getElementById('csvForm');
+        const btnPredictCsv = document.getElementById('btnPredictCsv');
+
+        async function handleCsvUpload(event) {
+            event.preventDefault();
+            event.stopPropagation();
+
+            const fileInput = document.getElementById('csvFile');
+            const resultDiv = document.getElementById('csvResult');
+            const btn = document.getElementById('btnPredictCsv');
+
+            if (!fileInput.files[0]) return showError('csvError', 'Please select a CSV file');
+
+            const groupId = document.getElementById('groupId').value.trim() || 'group1';
+            const idColumn = document.getElementById('idColumn').value.trim() || 'Id';
+            const textColumn = document.getElementById('textColumn').value.trim() || 'text';
+
+            hideError('csvError');
+            resultDiv.style.display = 'none';
+            setLoading(btn, true);
+
+            // Build FormData from form elements directly
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+            formData.append('group_id', groupId);
+            formData.append('id_column', idColumn);
+            formData.append('text_column', textColumn);
+
+            try {
+                const res = await fetch(`${API_BASE}/predict_csv`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!res.ok) {
+                    const errorText = await res.text();
+                    let errorMessage = 'Upload failed';
+                    try {
+                        const errorJson = JSON.parse(errorText);
+                        errorMessage = errorJson.detail || errorMessage;
+                    } catch(e) {
+                        errorMessage = errorText || errorMessage;
+                    }
+                    throw new Error(errorMessage);
+                }
+                const data = await res.json();
+
+                let html = '<div class="message success">✅ Predictions saved successfully!</div>';
+
+                html += '<div class="stats">';
+                html += `<div class="stat"><div class="stat-value total">${data.total_predictions}</div><div class="stat-label">Total</div></div>`;
+                const labels = ['Pro', 'Neutral', 'Anti'];
+                labels.forEach(label => {
+                    const count = data.label_distribution[label] || 0;
+                    html += `<div class="stat"><div class="stat-value ${label.toLowerCase()}">${count}</div><div class="stat-label">${label}</div></div>`;
+                });
+                html += '</div>';
+
+                html += `<div class="file-info">
+                    <div class="file-icon">📄</div>
+                    <div class="file-details">
+                        <div class="file-name">${data.output_filename || data.output_file}</div>
+                        <div class="file-meta">${data.total_predictions} predictions • Saved to data/predictions/</div>
+                    </div>
+                </div>`;
+
+                if (data.preview && data.preview.length > 0) {
+                    html += '<div class="table-container"><table class="data-table"><thead><tr><th>Id</th><th>Label</th></tr></thead><tbody>';
+                    data.preview.forEach(row => {
+                        html += `<tr>
+                            <td>${row.Id}</td>
+                            <td><span class="label-cell ${row.label.toLowerCase()}">${row.label}</span></td>
+                        </tr>`;
+                    });
+                    html += '</tbody></table></div>';
+                }
+
+                resultDiv.innerHTML = html;
+                resultDiv.style.display = 'block';
+
+            } catch (e) {
+                showError('csvError', `Error: ${e.message}`);
+            } finally {
+                setLoading(btn, false);
+            }
+        }
+
+        // Attach to BOTH form submit AND button click
+        csvForm.addEventListener('submit', handleCsvUpload);
+        btnPredictCsv.addEventListener('click', handleCsvUpload);
+    </script>
+</body>
+</html>
