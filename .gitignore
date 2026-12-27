@@ -77,3 +77,8 @@ docker-compose.override.yml
 # Large local datasets and model checkpoints
 models/
 data/raw/
+
+# Generated data, local release bundles and tools
+data/interim/**/*.jsonl
+.ruff_cache/
+*.zip

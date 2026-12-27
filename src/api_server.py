@@ -1,257 +1,246 @@
-#!/usr/bin/env python3
-"""
-FastAPI server for stance classification model deployment.
-Run locally with: uvicorn src.api_server:app --host 0.0.0.0 --port 8000
-"""
+"""Single-origin web app and bounded inference API."""
 
-import os
-import sys
+import asyncio
+import base64
+import csv
+import io
 import logging
+import re
+import time
+from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import List, Dict, Any
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, File, UploadFile, Form
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-import torch
-from transformers import AutoTokenizer, AutoModelForSequenceClassification
-import pandas as pd
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, Field, StringConstraints
+from starlette.datastructures import UploadFile
 
-# Setup logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s'
-)
+from .inference import Classifier
+
+FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
+MAX_BYTES = 1024 * 1024
+Text = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
+]
 logger = logging.getLogger(__name__)
 
-# Model paths
-MODEL_DIR = Path("models/stance_classifier_balanced")
-LABEL_MAPPING_PATH = MODEL_DIR / "label_mapping.json"
 
-# Global model variables
-model = None
-tokenizer = None
-device = None
-id2label = None
-label2id = None
-
-app = FastAPI(
-    title="Multilingual Stance Classification API",
-    description="API for Hindi/Bengali climate stance classification (Pro/Neutral/Anti)",
-    version="1.0.0"
-)
-
-# Enable CORS for web interface access
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+class Single(BaseModel):
+    text: Text
 
 
-class PredictionRequest(BaseModel):
-    text: str
+class Batch(BaseModel):
+    texts: list[Text] = Field(min_length=1, max_length=32)
 
 
-class BatchPredictionRequest(BaseModel):
-    texts: List[str]
+class Guard:
+    """Cap request size before parsing JSON or multipart, including chunked bodies."""
+
+    def __init__(self, app):
+        self.app = app
+        self.clients = {}
+        self.slots = asyncio.Semaphore(4)
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] != "POST":
+            return await self.app(scope, receive, send)
+
+        async def reject(code, message):
+            await JSONResponse({"detail": message}, status_code=code)(
+                scope, receive, send
+            )
+
+        ip = (scope.get("client") or ("unknown",))[0]
+        now = time.monotonic()
+        if len(self.clients) >= 4096:
+            self.clients = {k: v for k, v in self.clients.items() if now - v[0] < 60}
+        if len(self.clients) >= 4096 and ip not in self.clients:
+            return await reject(429, "Too many clients. Retry in a minute.")
+        start, count = self.clients.get(ip, (now, 0))
+        if now - start >= 60:
+            start, count = now, 0
+        if count >= 20:
+            return await reject(429, "Rate limit reached. Retry in a minute.")
+        self.clients[ip] = (start, count + 1)
+        if self.slots.locked():
+            return await reject(503, "Server busy. Try again shortly.")
+        async with self.slots:
+            body = bytearray()
+            try:
+                async with asyncio.timeout(15):
+                    while True:
+                        chunk = await receive()
+                        if chunk["type"] == "http.disconnect":
+                            return
+                        if len(body) + len(chunk["body"]) > MAX_BYTES + 8192:
+                            return await reject(413, "Request too large.")
+                        body.extend(chunk["body"])
+                        if not chunk.get("more_body"):
+                            break
+            except TimeoutError:
+                return await reject(408, "Upload timed out.")
+
+            async def replay():
+                return {"type": "http.request", "body": bytes(body), "more_body": False}
+
+            await self.app(scope, replay, send)
 
 
-class PredictionResponse(BaseModel):
-    label: str
-    confidence: float
-    probabilities: Dict[str, float]
-
-
-class BatchPredictionResponse(BaseModel):
-    predictions: List[PredictionResponse]
-
-
-def load_model():
-    """Load the trained model and tokenizer"""
-    global model, tokenizer, device, id2label, label2id
-
-    if not MODEL_DIR.exists():
-        logger.error(f"Model directory not found: {MODEL_DIR}")
-        raise RuntimeError("Model not found. Please train the model first.")
-
-    logger.info(f"Loading model from {MODEL_DIR}...")
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    logger.info(f"Using device: {device}")
-
-    tokenizer = AutoTokenizer.from_pretrained(MODEL_DIR)
-    model = AutoModelForSequenceClassification.from_pretrained(MODEL_DIR)
-    model.to(device)
-    model.eval()
-
-    # Load label mapping
-    import json
-    with open(LABEL_MAPPING_PATH, "r") as f:
-        mapping = json.load(f)
-    label2id = mapping["label2id"]
-    id2label = {int(k): v for k, v in mapping["id2label"].items()}
-
-    logger.info("Model loaded successfully!")
-
-
-def predict_single(text: str) -> Dict[str, Any]:
-    """Predict stance for a single text"""
-    if model is None or tokenizer is None:
-        raise RuntimeError("Model not loaded")
-
-    # Tokenize
-    encoding = tokenizer(
-        text,
-        truncation=True,
-        max_length=256,
-        padding='max_length',
-        return_tensors='pt'
-    )
-
-    input_ids = encoding['input_ids'].to(device)
-    attention_mask = encoding['attention_mask'].to(device)
-
-    # Predict
-    with torch.no_grad():
-        outputs = model(input_ids=input_ids, attention_mask=attention_mask)
-        logits = outputs.logits
-        probs = torch.softmax(logits, dim=-1)
-        pred_id = torch.argmax(probs, dim=-1).item()
-        confidence = probs[0][pred_id].item()
-
-    # Get all probabilities
-    probabilities = {id2label[i]: probs[0][i].item() for i in range(3)}
-
-    return {
-        "label": id2label[pred_id],
-        "confidence": confidence,
-        "probabilities": probabilities
-    }
-
-
-@app.on_event("startup")
-async def startup_event():
-    load_model()
-
-
-@app.get("/")
-async def root():
-    return {
-        "message": "Multilingual Stance Classification API",
-        "version": "1.0.0",
-        "endpoints": {
-            "predict": "/predict",
-            "batch_predict": "/batch_predict",
-            "predict_csv": "/predict_csv",
-            "health": "/health"
-        }
-    }
-
-
-@app.get("/health")
-async def health_check():
-    return {
-        "status": "healthy",
-        "model_loaded": model is not None,
-        "device": str(device) if device else "unknown"
-    }
-
-
-@app.post("/predict", response_model=PredictionResponse)
-async def predict(request: PredictionRequest):
-    """Predict stance for a single text"""
-    if not request.text or not request.text.strip():
-        raise HTTPException(status_code=400, detail="Text cannot be empty")
-
-    result = predict_single(request.text)
-    return PredictionResponse(**result)
-
-
-@app.post("/batch_predict", response_model=BatchPredictionResponse)
-async def batch_predict(request: BatchPredictionRequest):
-    """Predict stance for multiple texts"""
-    if not request.texts:
-        raise HTTPException(status_code=400, detail="Texts list cannot be empty")
-
-    predictions = []
-    for text in request.texts:
-        if not text or not text.strip():
-            predictions.append(PredictionResponse(
-                label="Neutral",
-                confidence=0.0,
-                probabilities={"Anti": 0.0, "Neutral": 1.0, "Pro": 0.0}
-            ))
-        else:
-            result = predict_single(text)
-            predictions.append(PredictionResponse(**result))
-
-    return BatchPredictionResponse(predictions=predictions)
-
-
-@app.post("/predict_csv")
-async def predict_csv(
-    file: UploadFile = File(...),
-    id_column: str = Form("Id"),
-    text_column: str = Form("text"),
-    group_id: str = Form("group1")
-):
-    """
-    Predict stance for a CSV file and return output_<group_id>.csv
-    Expected input columns: Id, text
-    Output columns: Id, label
-    """
-    if model is None or tokenizer is None:
-        raise HTTPException(status_code=500, detail="Model not loaded")
-
+def parse_csv(content, id_col, text_col):
     try:
-        # Read CSV
-        content = await file.read()
-        df = pd.read_csv(pd.io.common.BytesIO(content))
+        reader = csv.reader(
+            io.StringIO(content.decode("utf-8-sig"), newline=""), strict=True
+        )
+        header = next(reader, [])
+        if (
+            id_col == text_col
+            or id_col not in header
+            or text_col not in header
+            or len(header) != len(set(header))
+            or len(header) > 64
+        ):
+            raise HTTPException(
+                400, "Select two distinct columns in a CSV with unique headers."
+            )
+        ids, texts = [], []
+        i, j = header.index(id_col), header.index(text_col)
+        for row in reader:
+            if not row:
+                continue
+            if len(ids) >= 100:
+                raise HTTPException(413, "Maximum 100 rows per CSV.")
+            if len(row) != len(header) or not 1 <= len(row[j].strip()) <= 2000:
+                raise HTTPException(
+                    400, f"Invalid row or text length on line {reader.line_num}."
+                )
+            key = row[i].strip()
+            if (
+                not 1 <= len(key) <= 128
+                or key.startswith(("=", "+", "-", "@", "＝", "＋", "－", "＠"))
+                or not key.isprintable()
+            ):
+                raise HTTPException(
+                    400, f"Invalid or spreadsheet-unsafe ID on line {reader.line_num}."
+                )
+            ids.append(key)
+            texts.append(row[j].strip())
+        if not texts:
+            raise HTTPException(400, "CSV contains no data rows.")
+        return ids, texts
+    except (UnicodeError, csv.Error):
+        raise HTTPException(400, "Upload a valid UTF-8 CSV.") from None
 
-        # Validate columns
-        if id_column not in df.columns:
-            raise HTTPException(status_code=400, detail=f"Column '{id_column}' not found in CSV")
-        if text_column not in df.columns:
-            raise HTTPException(status_code=400, detail=f"Column '{text_column}' not found in CSV")
 
-        # Predict
-        results = []
-        for _, row in df.iterrows():
-            text = str(row[text_column]) if pd.notna(row[text_column]) else ""
-            pred = predict_single(text)
-            results.append({
-                "Id": row[id_column],
-                "label": pred["label"]
-            })
+def create_app(loader=Classifier):
+    @asynccontextmanager
+    async def lifespan(app):
+        app.state.model = await asyncio.to_thread(loader)
+        try:
+            yield
+        finally:
+            app.state.model = None
 
-        # Create output DataFrame
-        output_df = pd.DataFrame(results)
+    app = FastAPI(title="Indic Climate Stance", lifespan=lifespan)
+    app.state.model = None
+    app.add_middleware(Guard)
+    lock = asyncio.Lock()
 
-        # Save to file
-        output_filename = f"output_{group_id}.csv"
-        output_path = Path("data/predictions") / output_filename
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_df.to_csv(output_path, index=False)
+    @app.exception_handler(RequestValidationError)
+    async def invalid(request, exc):
+        return JSONResponse(
+            {"detail": "Use 1–2000 characters per text and 1–32 texts per batch."}, 422
+        )
 
-        logger.info(f"Predictions saved to {output_path}")
+    @app.get("/")
+    async def home():
+        return FileResponse(
+            FRONTEND / "index.html",
+            headers={
+                "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; object-src 'none'; base-uri 'none'; form-action 'self'",
+                "Referrer-Policy": "no-referrer",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
 
-        # Return file info and preview
+    @app.get("/app.js")
+    async def script():
+        return FileResponse(FRONTEND / "app.js", media_type="text/javascript")
+
+    @app.get("/health")
+    async def health():
+        ready = app.state.model is not None
+        return JSONResponse(
+            {
+                "status": "healthy" if ready else "unavailable",
+                "model_loaded": ready,
+                "device": "cpu",
+            },
+            200 if ready else 503,
+        )
+
+    async def classify(texts):
+        if app.state.model is None:
+            raise HTTPException(503, "Model unavailable.")
+        unique = list(dict.fromkeys(texts))
+        async with lock:
+            try:
+                rows = await asyncio.to_thread(app.state.model, unique)
+                mapping = dict(zip(unique, rows, strict=True))
+                return [mapping[t] for t in texts]
+            except Exception:
+                logger.exception("Inference failed")
+                raise HTTPException(500, "Prediction failed.") from None
+
+    @app.post("/predict")
+    async def predict(data: Single):
+        return (await classify([data.text]))[0]
+
+    @app.post("/batch_predict")
+    async def batch_predict(data: Batch):
+        return {"predictions": await classify(data.texts)}
+
+    @app.post("/predict_csv")
+    async def predict_csv(request: Request):
+        async with request.form(max_files=1, max_fields=3, max_part_size=512) as form:
+            upload = form.get("file")
+            if not isinstance(upload, UploadFile):
+                raise HTTPException(400, "Select a CSV file.")
+            group = form.get("group_id", "group1")
+            if not re.fullmatch("[A-Za-z0-9_-]{1,48}", group):
+                raise HTTPException(
+                    400,
+                    "Use 1–48 letters, digits, underscores or hyphens for group ID.",
+                )
+            content = await upload.read(MAX_BYTES + 1)
+            if len(content) > MAX_BYTES:
+                raise HTTPException(413, "CSV exceeds 1 MiB.")
+            ids, texts = parse_csv(
+                content, form.get("id_column", "Id"), form.get("text_column", "text")
+            )
+        predictions = await classify(texts)
+        stream = io.StringIO(newline="")
+        writer = csv.writer(stream)
+        writer.writerow(["Id", "label"])
+        preview, counts = [], {}
+        for key, pred in zip(ids, predictions, strict=True):
+            label = pred["label"]
+            writer.writerow([key, label])
+            counts[label] = counts.get(label, 0) + 1
+            if len(preview) < 10:
+                preview.append({"Id": key, "label": label})
         return {
             "status": "success",
-            "output_file": str(output_path),
-            "output_filename": output_filename,
-            "total_predictions": len(output_df),
-            "label_distribution": output_df['label'].value_counts().to_dict(),
-            "preview": output_df.head(10).to_dict(orient="records")
+            "output_filename": f"output_{group}.csv",
+            "total_predictions": len(ids),
+            "label_distribution": counts,
+            "preview": preview,
+            "csv_download": "data:text/csv;base64,"
+            + base64.b64encode(stream.getvalue().encode()).decode(),
         }
 
-    except Exception as e:
-        logger.error(f"CSV prediction error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+    return app
 
 
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+app = create_app()

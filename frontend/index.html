@@ -777,22 +777,22 @@
                 XLM-RoBERTa-base • Multilingual
             </div>
             <h1>Stance Classification</h1>
-            <p class="subtitle">Detect Pro / Neutral / Anti stance in Hindi & Bengali climate and environment texts</p>
+            <p class="subtitle">Experimental Hindi & Bengali climate stance classifier. Predictions can be wrong. Avoid sensitive text.</p>
         </header>
 
-        <div class="api-status" id="apiStatus">
+        <div aria-live="polite" class="api-status" id="apiStatus">
             <span class="status-indicator checking" id="statusDot"></span>
             <span class="status-text" id="statusText">Checking API connection…</span>
         </div>
 
         <div class="tabs" role="tablist" aria-label="Prediction modes">
-            <button class="tab active" role="tab" aria-selected="true" data-tab="csv">
+            <button class="tab active" role="tab" aria-selected="true" id="csv-tab" data-tab="csv">
                 <span class="tab-icon">📁</span> CSV Upload
             </button>
-            <button class="tab" role="tab" aria-selected="false" data-tab="single">
+            <button class="tab" role="tab" aria-selected="false" id="single-tab" data-tab="single">
                 <span class="tab-icon">✏️</span> Single Text
             </button>
-            <button class="tab" role="tab" aria-selected="false" data-tab="batch">
+            <button class="tab" role="tab" aria-selected="false" id="batch-tab" data-tab="batch">
                 <span class="tab-icon">📋</span> Batch Text
             </button>
         </div>
@@ -804,7 +804,7 @@
                     <div class="card-icon">📁</div>
                     <div>
                         <h2>CSV File Upload</h2>
-                        <p class="card-desc">Upload CSV with Id and text columns → get output_&lt;group_id&gt;.csv</p>
+                        <p class="card-desc">UTF-8 CSV · 1 MiB · up to 100 rows · 2,000 characters per text</p>
                     </div>
                 </div>
 
@@ -817,7 +817,7 @@
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
                         <div class="form-group">
                             <label for="groupId">Group ID</label>
-                            <input type="text" id="groupId" value="group1" placeholder="group1">
+                            <input type="text" id="groupId" pattern="[a-zA-Z0-9_\-]{1,48}" required value="group1" placeholder="group1">
                             <span class="input-hint">Output file: output_&lt;group_id&gt;.csv</span>
                         </div>
                         <div class="form-group">
@@ -831,7 +831,7 @@
                     </div>
 
                     <div class="btn-group">
-                        <button type="button" class="btn btn-primary" id="btnPredictCsv" style="flex: 1;">
+                        <button type="submit" class="btn btn-primary" id="btnPredictCsv" style="flex: 1;">
                             <span class="btn-text">Upload &amp; Predict</span>
                         </button>
                     </div>
@@ -856,11 +856,11 @@
                 <div class="form-group">
                     <label>Enter text <span class="label-hint">(Hindi or Bengali)</span></label>
                     <textarea
-                        id="singleText"
+                        id="singleText" maxlength="2000"
                         placeholder="जलवायु परिवर्तन एक गंभीर समस्या है जिसका समाधान हमें मिलकर करना होगा।"
                         aria-label="Text to analyze"
                     ></textarea>
-                    <span class="input-hint">Supports Devanagari (Hindi) and Bengali scripts</span>
+                    <span class="input-hint">Up to 2,000 characters. Only the first 256 tokens are analyzed.</span>
                 </div>
 
                 <div class="example-chips" id="hindiExamples">
@@ -896,7 +896,7 @@
                     <div class="card-icon">📋</div>
                     <div>
                         <h2>Batch Prediction</h2>
-                        <p class="card-desc">Analyze multiple texts at once (one per line)</p>
+                        <p class="card-desc">Up to 32 lines, 2,000 characters each. Only the first 256 tokens per text are analyzed.</p>
                     </div>
                 </div>
 
@@ -926,341 +926,10 @@ Climate change is a serious problem
 
         <footer>
             <p>Powered by <strong>XLM-RoBERTa-base</strong> • Multilingual Stance Classification API</p>
-            <p style="margin-top: 8px;">Trained on Hindi (weakly supervised) + Bengali (Dhoroni dataset) climate/environment data</p>
+            <p style="margin-top: 8px;">Experimental model • Accuracy on independent data is unverified.</p>
         </footer>
     </div>
 
-    <script>
-        // Resolve API base URL:
-        //   1. window.API_BASE — explicit override (define it in a <script> BEFORE this one)
-        //   2. localhost / file:// — local FastAPI dev server
-        //   3. anything else (e.g. *.vercel.app) — same-origin proxy functions in /api
-        const API_BASE = (() => {
-            if (typeof window !== 'undefined' && window.API_BASE) {
-                return String(window.API_BASE).replace(/\/+$/, '');
-            }
-            const host = location.hostname;
-            if (!host || host === 'localhost' || host === '127.0.0.1' || location.protocol === 'file:') {
-                return 'http://localhost:8000';
-            }
-            return '/api'; // Vercel: handled by serverless functions in api/
-        })();
-
-        // DOM Elements
-        const statusDot = document.getElementById('statusDot');
-        const statusText = document.getElementById('statusText');
-
-        // Tab handling
-        document.querySelectorAll('.tab').forEach(tab => {
-            tab.addEventListener('click', () => {
-                const target = tab.dataset.tab;
-                document.querySelectorAll('.tab').forEach(t => {
-                    t.classList.remove('active');
-                    t.setAttribute('aria-selected', 'false');
-                });
-                document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-                tab.classList.add('active');
-                tab.setAttribute('aria-selected', 'true');
-                document.getElementById(`panel-${target}`).classList.add('active');
-            });
-        });
-
-        // Example chips
-        document.querySelectorAll('.example-chip').forEach(chip => {
-            chip.addEventListener('click', () => {
-                document.getElementById('singleText').value = chip.dataset.text;
-                document.getElementById('singleText').focus();
-            });
-        });
-
-        // API Health Check
-        async function checkApiHealth() {
-            try {
-                const res = await fetch(`${API_BASE}/health`);
-                const data = await res.json();
-                if (data.status === 'healthy' && data.model_loaded) {
-                    statusDot.className = 'status-indicator connected';
-                    statusDot.setAttribute('aria-label', 'API Connected');
-                    statusText.className = 'status-text connected';
-                    statusText.textContent = `API Connected • ${data.device}`;
-                } else {
-                    statusDot.className = 'status-indicator disconnected';
-                    statusText.className = 'status-text disconnected';
-                    statusText.textContent = 'API connected but model not loaded';
-                }
-            } catch (e) {
-                statusDot.className = 'status-indicator disconnected';
-                statusText.className = 'status-text disconnected';
-                statusText.textContent = 'API disconnected — Run: uvicorn src.api_server:app --port 8000';
-            }
-        }
-
-        checkApiHealth();
-        setInterval(checkApiHealth, 30000);
-
-        // Helpers
-        function createLabelBadge(label) {
-            const badge = document.createElement('span');
-            badge.className = `label-badge ${label.toLowerCase()}`;
-            badge.textContent = label;
-            return badge;
-        }
-
-        function createProbBars(probabilities) {
-            const container = document.createElement('div');
-            container.className = 'probabilities';
-
-            ['Pro', 'Neutral', 'Anti'].forEach(label => {
-                const prob = probabilities[label] || 0;
-                const item = document.createElement('div');
-                item.className = 'prob-item';
-                item.innerHTML = `
-                    <div class="prob-header ${label.toLowerCase()}">
-                        <span>${label}</span>
-                        <span class="prob-value">${(prob * 100).toFixed(1)}%</span>
-                    </div>
-                    <div class="prob-track">
-                        <div class="prob-fill ${label.toLowerCase()}" style="width: ${prob * 100}%"></div>
-                    </div>
-                `;
-                container.appendChild(item);
-            });
-            return container;
-        }
-
-        function showError(elementId, message) {
-            const el = document.getElementById(elementId);
-            el.textContent = message;
-            el.style.display = 'block';
-        }
-
-        function hideError(elementId) {
-            document.getElementById(elementId).style.display = 'none';
-        }
-
-        function setLoading(btn, loading) {
-            const textSpan = btn.querySelector('.btn-text');
-            if (loading) {
-                btn.disabled = true;
-                textSpan.innerHTML = '<span class="btn-spinner"></span> Processing…';
-            } else {
-                btn.disabled = false;
-                textSpan.textContent = textSpan.dataset.original || textSpan.textContent;
-            }
-        }
-
-        // Store original button texts
-        document.querySelectorAll('.btn-text').forEach(span => {
-            span.dataset.original = span.textContent;
-        });
-
-        // Single Prediction
-        document.getElementById('btnPredictSingle').addEventListener('click', async () => {
-            const text = document.getElementById('singleText').value.trim();
-            const resultDiv = document.getElementById('singleResult');
-            const btn = document.getElementById('btnPredictSingle');
-
-            if (!text) return showError('singleError', 'Please enter some text');
-            hideError('singleError');
-            resultDiv.style.display = 'none';
-            setLoading(btn, true);
-
-            try {
-                const res = await fetch(`${API_BASE}/predict`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ text })
-                });
-
-                if (!res.ok) throw new Error(await res.text());
-                const data = await res.json();
-
-                resultDiv.innerHTML = '';
-
-                const header = document.createElement('div');
-                header.className = 'result-header';
-                header.innerHTML = '<span class="result-title">Predicted Stance</span>';
-                header.appendChild(createLabelBadge(data.label));
-                resultDiv.appendChild(header);
-
-                const conf = document.createElement('div');
-                conf.className = 'confidence';
-                conf.innerHTML = `
-                    <span>Confidence</span>
-                    <div class="confidence-bar"><div class="confidence-fill" style="width: ${data.confidence * 100}%"></div></div>
-                    <span>${(data.confidence * 100).toFixed(1)}%</span>
-                `;
-                resultDiv.appendChild(conf);
-
-                resultDiv.appendChild(createProbBars(data.probabilities));
-                resultDiv.style.display = 'block';
-
-            } catch (e) {
-                showError('singleError', `Error: ${e.message}`);
-            } finally {
-                setLoading(btn, false);
-            }
-        });
-
-        document.getElementById('btnClearSingle').addEventListener('click', () => {
-            document.getElementById('singleText').value = '';
-            document.getElementById('singleResult').style.display = 'none';
-            hideError('singleError');
-        });
-
-        // Batch Prediction
-        document.getElementById('btnPredictBatch').addEventListener('click', async () => {
-            const text = document.getElementById('batchText').value.trim();
-            const resultDiv = document.getElementById('batchResult');
-            const btn = document.getElementById('btnPredictBatch');
-
-            if (!text) return showError('batchError', 'Please enter some texts');
-            const texts = text.split('\n').map(t => t.trim()).filter(t => t);
-            if (!texts.length) return showError('batchError', 'Please enter valid texts');
-
-            hideError('batchError');
-            resultDiv.style.display = 'none';
-            setLoading(btn, true);
-
-            try {
-                const res = await fetch(`${API_BASE}/batch_predict`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ texts })
-                });
-
-                if (!res.ok) throw new Error(await res.text());
-                const data = await res.json();
-
-                const counts = { Pro: 0, Neutral: 0, Anti: 0 };
-                data.predictions.forEach(p => counts[p.label]++);
-
-                let html = '<div class="stats">';
-                html += `<div class="stat"><div class="stat-value total">${data.predictions.length}</div><div class="stat-label">Total</div></div>`;
-                html += `<div class="stat"><div class="stat-value pro">${counts.Pro}</div><div class="stat-label">Pro</div></div>`;
-                html += `<div class="stat"><div class="stat-value neutral">${counts.Neutral}</div><div class="stat-label">Neutral</div></div>`;
-                html += `<div class="stat"><div class="stat-value anti">${counts.Anti}</div><div class="stat-label">Anti</div></div>`;
-                html += '</div>';
-
-                html += '<div class="table-container"><table class="data-table"><thead><tr><th>#</th><th>Text</th><th>Label</th><th>Confidence</th></tr></thead><tbody>';
-                data.predictions.forEach((p, i) => {
-                    const truncated = texts[i].substring(0, 80) + (texts[i].length > 80 ? '…' : '');
-                    html += `<tr>
-                        <td>${i + 1}</td>
-                        <td class="text-cell" title="${texts[i].replace(/"/g, '"')}">${truncated}</td>
-                        <td><span class="label-cell ${p.label.toLowerCase()}">${p.label}</span></td>
-                        <td>${(p.confidence * 100).toFixed(1)}%</td>
-                    </tr>`;
-                });
-                html += '</tbody></table></div>';
-
-                resultDiv.innerHTML = html;
-                resultDiv.style.display = 'block';
-
-            } catch (e) {
-                showError('batchError', `Error: ${e.message}`);
-            } finally {
-                setLoading(btn, false);
-            }
-        });
-
-        document.getElementById('btnClearBatch').addEventListener('click', () => {
-            document.getElementById('batchText').value = '';
-            document.getElementById('batchResult').style.display = 'none';
-            hideError('batchError');
-        });
-
-        // CSV Prediction — dual handler: button click + form submit (both preventDefault)
-        const csvForm = document.getElementById('csvForm');
-        const btnPredictCsv = document.getElementById('btnPredictCsv');
-
-        async function handleCsvUpload(event) {
-            event.preventDefault();
-            event.stopPropagation();
-
-            const fileInput = document.getElementById('csvFile');
-            const resultDiv = document.getElementById('csvResult');
-            const btn = document.getElementById('btnPredictCsv');
-
-            if (!fileInput.files[0]) return showError('csvError', 'Please select a CSV file');
-
-            const groupId = document.getElementById('groupId').value.trim() || 'group1';
-            const idColumn = document.getElementById('idColumn').value.trim() || 'Id';
-            const textColumn = document.getElementById('textColumn').value.trim() || 'text';
-
-            hideError('csvError');
-            resultDiv.style.display = 'none';
-            setLoading(btn, true);
-
-            // Build FormData from form elements directly
-            const formData = new FormData();
-            formData.append('file', fileInput.files[0]);
-            formData.append('group_id', groupId);
-            formData.append('id_column', idColumn);
-            formData.append('text_column', textColumn);
-
-            try {
-                const res = await fetch(`${API_BASE}/predict_csv`, {
-                    method: 'POST',
-                    body: formData
-                });
-
-                if (!res.ok) {
-                    const errorText = await res.text();
-                    let errorMessage = 'Upload failed';
-                    try {
-                        const errorJson = JSON.parse(errorText);
-                        errorMessage = errorJson.detail || errorMessage;
-                    } catch(e) {
-                        errorMessage = errorText || errorMessage;
-                    }
-                    throw new Error(errorMessage);
-                }
-                const data = await res.json();
-
-                let html = '<div class="message success">✅ Predictions saved successfully!</div>';
-
-                html += '<div class="stats">';
-                html += `<div class="stat"><div class="stat-value total">${data.total_predictions}</div><div class="stat-label">Total</div></div>`;
-                const labels = ['Pro', 'Neutral', 'Anti'];
-                labels.forEach(label => {
-                    const count = data.label_distribution[label] || 0;
-                    html += `<div class="stat"><div class="stat-value ${label.toLowerCase()}">${count}</div><div class="stat-label">${label}</div></div>`;
-                });
-                html += '</div>';
-
-                html += `<div class="file-info">
-                    <div class="file-icon">📄</div>
-                    <div class="file-details">
-                        <div class="file-name">${data.output_filename || data.output_file}</div>
-                        <div class="file-meta">${data.total_predictions} predictions • Saved to data/predictions/</div>
-                    </div>
-                </div>`;
-
-                if (data.preview && data.preview.length > 0) {
-                    html += '<div class="table-container"><table class="data-table"><thead><tr><th>Id</th><th>Label</th></tr></thead><tbody>';
-                    data.preview.forEach(row => {
-                        html += `<tr>
-                            <td>${row.Id}</td>
-                            <td><span class="label-cell ${row.label.toLowerCase()}">${row.label}</span></td>
-                        </tr>`;
-                    });
-                    html += '</tbody></table></div>';
-                }
-
-                resultDiv.innerHTML = html;
-                resultDiv.style.display = 'block';
-
-            } catch (e) {
-                showError('csvError', `Error: ${e.message}`);
-            } finally {
-                setLoading(btn, false);
-            }
-        }
-
-        // Attach to BOTH form submit AND button click
-        csvForm.addEventListener('submit', handleCsvUpload);
-        btnPredictCsv.addEventListener('click', handleCsvUpload);
-    </script>
+    <script src="/app.js"></script>
 </body>
 </html>

@@ -951,8 +951,8 @@ class HindiDataCollector:
         min_records = self.sources_config['collection_settings'].get('min_candidates_per_source', 50)
         target_size = self.sources_config['collection_settings'].get('sample_data_size', 1500)
 
-        # Always supplement with sample data if we're below the target size
-        if len(self.collected_records) < target_size and self.sources_config['collection_settings'].get('use_sample_fallback', True):
+        # Only supplement explicitly requested demo data if we're below the target size
+        if len(self.collected_records) < target_size and self.sources_config['collection_settings'].get('use_sample_fallback', False):
             logger.warning(f"Only {len(self.collected_records)} records collected (target: {target_size}), supplementing with sample fallback")
             sample_records = self._generate_sample_data(target_size=target_size - len(self.collected_records))
             self.collected_records.extend(sample_records)

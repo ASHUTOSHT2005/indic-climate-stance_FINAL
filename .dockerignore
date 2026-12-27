@@ -1,0 +1,11 @@
+**
+!requirements.txt
+!src/
+src/*
+!src/__init__.py
+!src/api_server.py
+!src/inference.py
+!frontend/
+frontend/*
+!frontend/index.html
+!frontend/app.js

@@ -1,0 +1,4 @@
+-r requirements.txt
+accelerate==1.16.0
+pandas==3.1.2
+scikit-learn==1.10.0

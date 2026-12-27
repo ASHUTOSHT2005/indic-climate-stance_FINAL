@@ -16,7 +16,7 @@ import torch
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 from tqdm import tqdm
 
-# Setup logging
+Path("data/manifests").mkdir(parents=True,exist_ok=True)
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(levelname)s - %(message)s',
@@ -32,7 +32,7 @@ LABEL2ID = {'Anti': 0, 'Neutral': 1, 'Pro': 2}
 ID2LABEL = {v: k for k, v in LABEL2ID.items()}
 
 
-def load_model(model_dir: str = "models/stance_classifier"):
+def load_model(model_dir: str = "models/stance_classifier_balanced"):
     """Load trained model and tokenizer"""
     model_path = Path(model_dir)
 

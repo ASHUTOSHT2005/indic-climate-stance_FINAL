@@ -1,176 +1,58 @@
-# Multilingual Climate Stance Classification (Hindi + Bengali)
-
-Complete pipeline for training, deploying, and running inference on a multilingual stance classifier for Hindi and Bengali climate/environment text.
-
-## Project Structure
-
-```
-NLP_Project/
-├── src/
-│   ├── train_stance_model.py      # Train multilingual model (Hindi + Bengali/Dhoroni)
-│   ├── api_server.py              # FastAPI server for local deployment
-│   ├── generate_predictions.py    # Generate predictions for evaluation CSV
-│   ├── collect_hindi_climate_data.py
-│   ├── clean_hindi_dataset.py
-│   ├── weak_label_hindi_stance.py
-│   ├── export_hindi_training_data.py
-│   └── test_hindi_dataset.py
-├── data/
-│   ├── processed/                 # Hindi training data (CSV)
-│   ├── bengali/                   # Bengali data (optional)
-│   ├── evaluation/                # Put input.csv here
-│   └── predictions/               # Output predictions
-├── models/
-│   └── stance_classifier/         # Trained model
-├── requirements.txt
-└── README.md
-```
-
-## Installation
-
-```bash
-cd NLP_Project
-pip install -r requirements.txt
-```
-
-## Step 1: Train the Model
-
-The model is trained on your Hindi dataset + Dhoroni Bengali dataset (or synthetic Bengali data if Dhoroni is not available locally).
-
-```bash
-python src/train_stance_model.py \
-    --hindi_data data/processed/hindi_stance_weakly_supervised.csv \
-    --bengali_data data/bengali/dhoroni.csv \  # Optional, if you have it locally
-    --model_name xlm-roberta-base \
-    --output_dir models/stance_classifier \
-    --epochs 3 \
-    --batch_size 16
-```
-
-**Note:** If `--bengali_data` is not provided, it will attempt to load Dhoroni from Hugging Face Hub, or create synthetic Bengali samples for demonstration.
-
-## Step 2: Start the API Server (Local Deployment)
-
-```bash
-uvicorn src.api_server:app --host 0.0.0.0 --port 8000
-```
-
-The API will be available at:
-- **API Docs (Swagger UI):** http://localhost:8000/docs
-- **Health Check:** http://localhost:8000/health
-- **Single Prediction:** POST http://localhost:8000/predict
-- **Batch Prediction:** POST http://localhost:8000/batch_predict
-- **CSV Prediction:** POST http://localhost:8000/predict_csv
-
-### Example API Usage
-
-```bash
-# Single prediction
-curl -X POST "http://localhost:8000/predict" \
-  -H "Content-Type: application/json" \
-  -d '{"text": "जलवायु परिवर्तन एक गंभीर समस्या है"}'
-
-# CSV prediction (generates output_group1.csv)
-curl -X POST "http://localhost:8000/predict_csv" \
-  -F "file=@data/evaluation/input.csv" \
-  -F "group_id=group1"
-```
-
-## Step 3: Generate Predictions for Evaluation Dataset
-
-Place your `input.csv` (with columns: `Id`, `text`) in `data/evaluation/`, then run:
-
-```bash
-python src/generate_predictions.py \
-    --input data/evaluation/input.csv \
-    --group_id your_group_id \
-    --model_dir models/stance_classifier
-```
-
-This creates `data/predictions/output_<group_id>.csv` with columns: `Id`, `label`
-
-### Expected Input Format (input.csv)
-```csv
-Id,text
-HIN_0001,"जलवायु परिवर्तन एक गंभीर समस्या है"
-BEN_0001,"জলবায়ু পরিবর্তন একটি গুরুতর সমস্যা"
-...
-```
-
-### Expected Output Format (output_group1.csv)
-```csv
-Id,label
-HIN_0001,Pro
-BEN_0001,Pro
-...
-```
-
-## Running Tests
-
-```bash
-python src/test_hindi_dataset.py
-```
-
-## Model Details
-
-- **Architecture:** XLM-RoBERTa-base (multilingual, supports 100+ languages including Hindi & Bengali)
-- **Labels:** Anti (0), Neutral (1), Pro (2)
-- **Max Sequence Length:** 256 tokens
-- **Training Data:** Your Hindi dataset (~1200 samples) + Dhoroni Bengali dataset / synthetic Bengali
-
-## Notes for Submission
-
-1. **Group ID:** Replace `group1` with your actual group ID in the inference command
-2. **Input CSV:** Ensure your `input.csv` has exactly 1000 rows (500 Hindi + 500 Bengali) with columns `Id` and `text`
-3. **Output CSV:** The generated `output_<group_id>.csv` will have the exact same IDs in the same order
-
+---
+title: Indic Climate Stance
+emoji: 🌱
+colorFrom: green
+colorTo: blue
+sdk: docker
+app_port: 7860
 ---
 
-## Deploy to Vercel + Hugging Face Space (Free, $0/month)
+# Indic Climate Stance
 
-The model (1.1 GB) cannot run on Vercel functions (50 MB limit), so we use:
+Experimental Hindi and Bengali climate stance classification. A single FastAPI service serves the browser interface, CSV downloads and CPU predictions. See [deployment instructions](DEPLOY.md) and [evaluation limitations](docs/research_paper.md).
 
-| Piece | Platform | Cost |
-|-------|----------|------|
-| Frontend + proxy | **Vercel** (Hobby) | Free |
-| Model API | **Hugging Face Space** (Docker, CPU) | Free |
+The service downloads [the pinned XLM-R checkpoint](https://huggingface.co/Ashutosht376/stance-classifier-balanced/tree/fc77f49e7cb36dcfbdff3b37f2a25a0df3f53169) on first start. Use a trusted local directory via `MODEL_DIR` for offline operation. The model has no independently verified accuracy. Avoid sensitive data and consequential decisions.
 
-### Quick start
+## Run with Docker
 
-```bash
-# 1. Push model to HF Hub (one-time, ~1.1 GB)
-pip install -U huggingface_hub
-huggingface-cli login
-huggingface-cli repo create stance-classifier-balanced --type model
-huggingface-cli upload <your-username>/stance-classifier-balanced \
-    models/stance_classifier_balanced/ \
-    --repo-type=model --exclude "checkpoint-*/*"
+Use Linux x86-64 containers.
 
-# 2. Create HF Space (Docker SDK)
-#    https://huggingface.co/new-space → name: stance-classifier-api → Docker
-#    Upload hf-space/app.py, hf-space/requirements.txt, hf-space/README.md
-#    In app.py: update MODEL_REPO_ID to <your-username>/stance-classifier-balanced
-
-# 3. Deploy to Vercel
-npm i -g vercel
-cd NLP_Project
-vercel --prod
-# Follow prompts
-
-# 4. Wire them together (Vercel env var)
-vercel env add MODEL_API_URL production
-# → https://<your-username>-stance-classifier-api.hf.space
-vercel --prod
+```sh
+docker build -t indic-stance .
+docker run --rm -p 127.0.0.1:7860:7860 indic-stance
 ```
 
-Open your `https://<project>.vercel.app` — the status dot should go green.
+Open http://localhost:7860 when startup finishes. The first start downloads approximately 1.13 GB. The interface and API share an origin. Do not open the HTML file directly.
 
-**Full guide with troubleshooting:** [DEPLOY.md](DEPLOY.md)
+## Development
 
-### Alternative backends
+Use Python 3.12 on Linux x86-64. The pinned CPU wheel is platform-specific.
 
-If you prefer one URL instead of the split, deploy the Docker image to:
-- **Render** (via `render.yaml` blueprint)
-- **Fly.io** (via `fly.toml` — needs `fly scale memory 1024`)
+```sh
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-training.txt pytest httpx
+python -m pytest -q tests
+uvicorn src.api_server:app --port 7860
+```
 
-Then set Vercel's `MODEL_API_URL` to that backend URL.
+## Training
+
+The supported bilingual trainer requires separate genuine labelled files in both languages. Supply CSV columns `clean_text,label` or `text,stance`. Use Anti, Neutral and Pro. Include common group IDs across translations and source articles. Keep the independent test set separate. The checked-in Hindi examples are for pipeline checks only. No automatic synthetic Bengali fallback is used.
+
+```sh
+python -m src.export_hindi_training_data
+python -m src.train_stance_model --hindi_data path/to/hi_train.csv --bengali_data path/to/bn_train.csv --output_dir models/stance_classifier_balanced
+MODEL_DIR=models/stance_classifier_balanced uvicorn src.api_server:app --port 7860
+```
+
+The trainer creates grouped validation splits from the supplied training pool and applies optional oversampling only afterward. Do not pass a full corpus containing held-out test rows. Install compatible PEFT separately for optional LoRA training. The older research experiments under src/models and collection utilities have additional dependencies and are outside the web service.
+
+## Smaller checkpoint
+
+```sh
+python scripts/compact_model.py models/compact
+MODEL_DIR=models/compact uvicorn src.api_server:app --port 7860
+```
+
+The converter creates a new directory, stores weights as FP16 and compares predictions on distinct fixture texts. CPU computation uses FP32. This reduces download size but does not halve steady-state model memory. A label change or score drift above 0.01 fails the check. Passing this check does not establish classifier accuracy.
